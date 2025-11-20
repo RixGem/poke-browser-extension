@@ -1,0 +1,12 @@
+# Dependencies
+/node_modules
+
+# Temporary files
+*.log
+.DS_Store
+
+# We are not committing package management files as the dependencies
+# were only for a one-time image conversion task and are not needed
+# for the extension to run.
+package.json
+package-lock.json

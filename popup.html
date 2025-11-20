@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 260px; padding: 15px; font-family: sans-serif; color: #333; }
+    h3 { margin: 0 0 10px 0; font-size: 16px; display: flex; align-items: center; gap: 8px;}
+    label { font-size: 12px; color: #666; display: block; margin-bottom: 5px; }
+    input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px; }
+    button { width: 100%; padding: 8px; background: #000; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;}
+    button:hover { background: #333; }
+    #msg { margin-top: 10px; font-size: 12px; text-align: center; min-height: 15px; }
+  </style>
+</head>
+<body>
+  <h3>⚙️ Poke 设置</h3>
+  <label for="apiKey">API Key:</label>
+  <input type="password" id="apiKey" placeholder="输入你的 Poke API Key" />
+  <button id="saveBtn">保存配置</button>
+  <div id="msg"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
