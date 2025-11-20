@@ -1,3 +1,117 @@
+# Poke Send-on-Select Helper
+
+This is an unofficial browser extension designed to easily send any selected text from a webpage (especially articles and news) to the [Poke](https://poke.com/) service with a single click.
+
+## ✨ Features
+
+- **Icon on Text Selection**: Select any text on a webpage, and a Poke icon will appear next to it.
+- **Smart Formatting**: Clicking the icon automatically formats the content by combining the page title, page URL, and your selected text.
+- **Send to Poke**: Edit the content in the pop-up panel and then send it to your Poke service with one click.
+- **Draggable Panel**: The sending panel can be freely dragged around the screen, allowing you to easily reference the original text while editing.
+
+---
+
+## 🚀 Setup and Configuration Tutorial
+
+Due to a bug in the Poke server, this extension cannot communicate with it directly. It requires a Cloudflare Worker to act as a proxy to forward requests. Therefore, the installation process is divided into two main parts: **Deploying the Worker Proxy** and **Installing and Configuring the Extension**.
+
+### Part 1: Deploying the Cloudflare Worker Proxy
+
+1.  **Login/Register at Cloudflare**
+    - Go to the [Cloudflare official website](https://dash.cloudflare.com/login) and log in. If you don't have an account, you can register for free.
+
+2.  **Create a Worker**
+    - After logging in, click on **Workers & Pages** in the left-hand menu.
+    - Click **Create application** -> **Create Worker**.
+    - Customize a name for your Worker (e.g., `poke-proxy`) and then click **Deploy**.
+
+3.  **Deploy the Proxy Code**
+    - After successful deployment, click **Edit code**.
+    - **Delete** all the default code in the editor, and then **copy and paste** the entire proxy code below into it:
+
+    ```javascript
+    // Cloudflare Worker for Poke Proxy
+    export default {
+      async fetch(request, env, ctx) {
+        const corsHeaders = {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        };
+
+        if (request.method === 'OPTIONS') {
+          return new Response(null, { headers: corsHeaders });
+        }
+        if (request.method !== 'POST') {
+          return new Response('Method Not Allowed', { status: 405 });
+        }
+        
+        const apiRequestHeaders = new Headers();
+        apiRequestHeaders.set('Authorization', request.headers.get('Authorization'));
+        apiRequestHeaders.set('Content-Type', request.headers.get('Content-Type'));
+
+        const apiResponse = await fetch('https://poke.com/api/v1/inbound-sms/webhook', {
+          method: 'POST',
+          headers: apiRequestHeaders,
+          body: request.body,
+        });
+
+        const apiResponseBody = await apiResponse.text();
+        const apiStatus = apiResponse.status;
+        const apiContentType = apiResponse.headers.get('Content-Type');
+
+        const responseHeaders = new Headers();
+        Object.entries(corsHeaders).forEach(([key, value]) => {
+          responseHeaders.set(key, value);
+        });
+        if (apiContentType) {
+          responseHeaders.set('Content-Type', apiContentType);
+        }
+
+        return new Response(apiResponseBody, {
+          status: apiStatus,
+          headers: responseHeaders,
+        });
+      },
+    };
+    ```
+
+4.  **Get Your Worker Address**
+    - Click the **Deploy** button in the upper right corner to publish your code.
+    - Return to the Worker's overview page. You will see an address in the format `https://YOUR_WORKER_NAME.YOUR_SUBDOMAIN.workers.dev`. **Copy this address** for the next step.
+
+### Part 2: Installing and Configuring the Extension
+
+1.  **Download the Code**
+    - Download the code from this GitHub repository to your local machine.
+
+2.  **Configure the Worker Address**
+    - In the code directory, find the `background.js` file.
+    - Open it and replace the `fetch` request address on line 6 with your own **Worker address** that you copied in the previous step.
+
+    ```javascript
+    // background.js - Line 6
+    const r = await fetch('https://YOUR_WORKER_SUBDOMAIN.workers.dev', { 
+      // ...
+    });
+    ```
+
+3.  **Install the Extension**
+    - Open Chrome or Edge browser, type `chrome://extensions` in the address bar, and press Enter.
+    - Turn on the **"Developer mode"** switch in the upper right corner.
+    - Click the **"Load unpacked"** button in the upper left corner.
+    - In the file selection dialog that appears, select the entire folder where this project's code is located.
+
+4.  **Configure the API Key**
+    - After the extension is successfully installed, click the Poke extension icon in the browser's toolbar.
+    - In the settings page that pops up, enter your own Poke API Key.
+    - Click **"Save Configuration"**.
+
+That's it! All configurations are now complete. You can now go to any webpage to try out the select-and-send feature.
+
+---
+<br>
+
 # Poke 划词推送助手
 
 这是一个非官方的浏览器扩展，旨在方便地将网页上的任何文本（特别是文章、资讯）通过划词选择，一键推送到 [Poke](https://poke.com/) 服务。
