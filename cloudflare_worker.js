@@ -1,7 +1,15 @@
 export default {
   async fetch(request, env, ctx) {
+    // 【安全修改】定义允许的插件 ID (你的 Chrome 插件 ID)
+    // 请替换为你实际的插件 ID，例如: 'chrome-extension://abcdefghijklmnop...'
+    const ALLOWED_ORIGIN = 'chrome-extension://agkmlemkaajnipjldebegmcfpikgoobj';
+    
+    const origin = request.headers.get('Origin');
+    const isAllowed = origin === ALLOWED_ORIGIN;
+
     const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
+      // 如果匹配，就返回该 Origin；如果不匹配，返回 null 或拒绝
+      'Access-Control-Allow-Origin': isAllowed ? origin : 'null',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     };
@@ -9,8 +17,14 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { headers: corsHeaders });
     }
+
+    // 【安全修改】如果来源不对，直接拒绝请求
+    if (!isAllowed) {
+       return new Response('Forbidden', { status: 403, headers: corsHeaders });
+    }
+
     if (request.method !== 'POST') {
-      return new Response('Method Not Allowed', { status: 405 });
+      return new Response('Method Not Allowed', { status: 405, headers: corsHeaders });
     }
     
     // --- 核心逻辑变更在这里 ---

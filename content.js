@@ -118,31 +118,70 @@ shadow.appendChild(style);
 // ==================================================
 const logoUrl = chrome.runtime.getURL('logo.svg');
 
-const html = `
-  <!-- 悬浮图标 -->
-  <div id="float-icon">
-    <img src="${logoUrl}" draggable="false" />
-  </div>
-
-  <!-- 主面板 -->
-  <div id="panel">
-    <div class="header" id="drag-area">
-      <strong>Send to Poke</strong>
-      <span class="close-btn">×</span>
-    </div>
-    <div class="body">
-      <textarea id="msg-input" placeholder="输入消息..."></textarea>
-      <div class="actions">
-        <button class="btn-clear" id="btn-clear">清空</button>
-        <button class="btn-send" id="btn-send">发送</button>
-      </div>
-      <div id="status"></div>
-    </div>
-  </div>
-`;
-
 const container = document.createElement('div');
-container.innerHTML = html;
+
+// --- 悬浮图标 ---
+const floatIconDiv = document.createElement('div');
+floatIconDiv.id = 'float-icon';
+const floatImg = document.createElement('img');
+floatImg.src = logoUrl;
+floatImg.draggable = false;
+floatIconDiv.appendChild(floatImg);
+container.appendChild(floatIconDiv);
+
+// --- 主面板 ---
+const panelDiv = document.createElement('div');
+panelDiv.id = 'panel';
+
+// 顶部标题栏
+const headerDiv = document.createElement('div');
+headerDiv.className = 'header';
+headerDiv.id = 'drag-area';
+
+const strongTitle = document.createElement('strong');
+strongTitle.textContent = 'Send to Poke';
+headerDiv.appendChild(strongTitle);
+
+const closeSpan = document.createElement('span');
+closeSpan.className = 'close-btn';
+closeSpan.textContent = '×';
+headerDiv.appendChild(closeSpan);
+
+panelDiv.appendChild(headerDiv);
+
+// 内容区域
+const bodyDiv = document.createElement('div');
+bodyDiv.className = 'body';
+
+const textarea = document.createElement('textarea');
+textarea.id = 'msg-input';
+textarea.placeholder = '输入消息...';
+bodyDiv.appendChild(textarea);
+
+const actionsDiv = document.createElement('div');
+actionsDiv.className = 'actions';
+
+const btnClearEl = document.createElement('button');
+btnClearEl.className = 'btn-clear';
+btnClearEl.id = 'btn-clear';
+btnClearEl.textContent = '清空';
+actionsDiv.appendChild(btnClearEl);
+
+const btnSendEl = document.createElement('button');
+btnSendEl.className = 'btn-send';
+btnSendEl.id = 'btn-send';
+btnSendEl.textContent = '发送';
+actionsDiv.appendChild(btnSendEl);
+
+bodyDiv.appendChild(actionsDiv);
+
+const statusDivEl = document.createElement('div');
+statusDivEl.id = 'status';
+bodyDiv.appendChild(statusDivEl);
+
+panelDiv.appendChild(bodyDiv);
+container.appendChild(panelDiv);
+
 shadow.appendChild(container);
 
 // ==================================================
@@ -270,13 +309,15 @@ btnSend.addEventListener('click', async () => {
     const apiKey = res.pokeApiKey;
 
     if (!apiKey) {
-      statusDiv.innerHTML = '<span class="error">请先在插件设置页输入 Key</span>';
+      statusDiv.textContent = '请先在插件设置页输入 Key';
+      statusDiv.className = 'error';
       return;
     }
 
     btnSend.disabled = true;
     btnSend.innerText = "发送中...";
-    statusDiv.innerText = "";
+    statusDiv.textContent = "";
+    statusDiv.className = "";
 
     chrome.runtime.sendMessage({ type: 'SEND_TO_POKE', payload: { message, apiKey } }, (resp) => {
       // First, check if the extension context is still valid.
@@ -288,12 +329,15 @@ btnSend.addEventListener('click', async () => {
       }
 
       if (!resp) {
-        statusDiv.innerHTML = '<span class="error">❌ 网络连接错误</span>';
+        statusDiv.textContent = '❌ 网络连接错误';
+        statusDiv.className = 'error';
       } else if (resp.ok) {
-        statusDiv.innerHTML = '<span class="success">✅ 发送成功!</span>';
+        statusDiv.textContent = '✅ 发送成功!';
+        statusDiv.className = 'success';
         setTimeout(() => {
           panel.style.display = 'none';
-          statusDiv.innerText = "";
+          statusDiv.textContent = "";
+          statusDiv.className = "";
         }, 1500);
       } else {
         let msg = 'API Error';
@@ -302,7 +346,8 @@ btnSend.addEventListener('click', async () => {
         else if (resp.status === 429) msg = '请求过于频繁';
         else if (resp.status >= 500) msg = '服务端异常';
         else if (resp.data && resp.data.message) msg = resp.data.message;
-        statusDiv.innerHTML = `<span class="error">❌ 失败: ${msg}</span>`;
+        statusDiv.textContent = `❌ 失败: ${msg}`;
+        statusDiv.className = 'error';
       }
       btnSend.disabled = false;
       btnSend.innerText = "发送";

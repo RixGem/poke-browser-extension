@@ -3,7 +3,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === 'SEND_TO_POKE') {
     (async () => {
       try {
-        const r = await fetch('https://YOUR_WORKER_SUBDOMAIN.workers.dev', {
+        const r = await fetch('https://pokeproxy.granger-peel-0o.workers.dev', {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${msg.payload.apiKey}`,

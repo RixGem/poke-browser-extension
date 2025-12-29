@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "description": "选中网页文字，一键推送到 Poke",
   "permissions": ["storage"],
-  "host_permissions": ["https://poke.com/*"],
+  "host_permissions": [
+    "https://poke.com/*",
+    "https://pokeproxy.granger-peel-0o.workers.dev/*"
+  ],
   "background": { "service_worker": "background.js" },
   "action": {
     "default_popup": "popup.html",
