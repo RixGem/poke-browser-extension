@@ -1,249 +1,195 @@
-# Poke Send-on-Select Helper
+# Poke Browser Extension 🚀
 
-This is an unofficial browser extension designed to easily send any selected text from a webpage (especially articles and news) to the [Poke](https://poke.com/) service with a single click.
+An unofficial browser extension to easily push selected web text to your [Poke](https://poke.com/) account with smart formatting.
+
+---
 
 ## ✨ Features
+- **Selection Icon**: A sleek icon automatically appears when you highlight text on any webpage.
+- **Smart Formatting**: Automatically combines the page title, URL, and your selected text into a well-formatted message.
+- **Draggable UI**: The sending panel can be freely moved around so it never blocks your reading.
+- **Security First**: Uses a self-hosted Cloudflare Worker proxy to ensure your API key remains private and the service is protected from unauthorized use.
 
-- **Icon on Text Selection**: Select any text on a webpage, and a Poke icon will appear next to it.
-- **Smart Formatting**: Clicking the icon automatically formats the content by combining the page title, page URL, and your selected text.
-- **Send to Poke**: Edit the content in the pop-up panel and then send it to your Poke service with one click.
-- **Draggable Panel**: The sending panel can be freely dragged around the screen, allowing you to easily reference the original text while editing.
+## 🛠 Prerequisites
+- **Google Chrome** or **Microsoft Edge** browser.
+- A **[Cloudflare](https://dash.cloudflare.com/)** account (The Free tier is perfectly fine).
+- A **[Poke](https://poke.com/)** account and your personal API Key.
 
----
+## 📦 Step-by-Step Installation
+
+### Step 1: Install the Extension
+1.  **Download** this repository as a ZIP file and extract it, or use `git clone`.
+2.  Open your browser and navigate to `chrome://extensions/`.
+3.  Enable **"Developer mode"** using the toggle in the top right corner.
+4.  Click **"Load unpacked"** and select the folder you just extracted.
+5.  **Important**: Look at the Poke extension card and copy the **"ID"** (a 32-character string like `agkmlem...`). You will need this in the next step.
+
+### Step 2: Deploy Your Cloudflare Worker Proxy
+Since Poke's server has strict security policies, you need a small "proxy" to forward requests correctly.
+1.  Log in to your [Cloudflare Dashboard](https://dash.cloudflare.com/).
+2.  Navigate to **Workers & Pages** -> **Create application** -> **Create Worker**.
+3.  Give it a name (e.g., `poke-proxy`) and click **Deploy**.
+4.  Click **Edit Code**, delete all existing code, and paste the following:
+
+```javascript
+export default {
+  async fetch(request, env, ctx) {
+    // --- SECURITY CONFIGURATION ---
+    // Replace with your actual Extension ID from chrome://extensions
+    const ALLOWED_ORIGIN = 'chrome-extension://YOUR_EXTENSION_ID';
+    
+    const origin = request.headers.get('Origin');
+    const isAllowed = origin === ALLOWED_ORIGIN;
+
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': isAllowed ? origin : 'null',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    };
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { headers: corsHeaders });
+    }
+
+    if (!isAllowed) {
+      return new Response('Forbidden', { status: 403, headers: corsHeaders });
+    }
+    
+    if (request.method !== 'POST') {
+      return new Response('Method Not Allowed', { status: 405, headers: corsHeaders });
+    }
+    
+    const apiRequestHeaders = new Headers();
+    apiRequestHeaders.set('Authorization', request.headers.get('Authorization'));
+    apiRequestHeaders.set('Content-Type', request.headers.get('Content-Type'));
+
+    const apiResponse = await fetch('https://poke.com/api/v1/inbound-sms/webhook', {
+      method: 'POST',
+      headers: apiRequestHeaders,
+      body: request.body,
+    });
+
+    const apiResponseBody = await apiResponse.text();
+    const responseHeaders = new Headers();
+    Object.entries(corsHeaders).forEach(([key, value]) => {
+      responseHeaders.set(key, value);
+    });
+    const apiContentType = apiResponse.headers.get('Content-Type');
+    if (apiContentType) responseHeaders.set('Content-Type', apiContentType);
+
+    return new Response(apiResponseBody, { status: apiResponse.status, headers: responseHeaders });
+  },
+};
+```
+5.  **Crucial**: Replace `YOUR_EXTENSION_ID` on line 4 with the ID you copied in Step 1.
+6.  Click **Deploy**. Copy the **Worker URL** (e.g., `https://poke-proxy.yourname.workers.dev`).
+
+### Step 3: Connect Extension to Proxy
+1.  In your local project folder, open `background.js`.
+2.  Update the URL on line 6 with your new **Worker URL**.
+3.  Go back to `chrome://extensions/` and click the **Reload** (circular arrow) icon on the Poke extension card.
+4.  Click the Poke icon in your browser's toolbar, enter your **Poke API Key**, and click **Save Configuration**.
 
 ## 🔒 Privacy & Security
-
-- **Data Transmission**: This extension sends the title and URL of the page you are currently browsing, along with the text you select, to the [Poke](https://poke.com/) service via your own Cloudflare Worker. This is necessary for the core functionality of formatting and sending the message.
-- **API Key**: Your Poke API Key is stored locally in your browser's storage (`chrome.storage.local`) and is only sent to your own Cloudflare Worker.
-- **Worker Security**: The updated Worker code includes a security check to ensure that only your extension can use it. You must configure your **Extension ID** in the Worker code to enable this protection.
+- **Direct Data Flow**: Your data only travels from your browser to *your* private Worker, and then to Poke. No third parties are involved.
+- **Access Control**: Your Worker is locked to your specific Extension ID, preventing others from using your proxy.
+- **Minimal Exposure**: Only the Page Title, URL, and the text you specifically select are transmitted.
 
 ---
 
-## 🚀 Setup and Configuration Tutorial
+# Poke 划词推送助手 🚀
 
-Due to a bug in the Poke server, this extension cannot communicate with it directly. It requires a Cloudflare Worker to act as a proxy to forward requests. Therefore, the installation process is divided into three main parts: **Installing the Extension**, **Deploying the Worker Proxy**, and **Final Configuration**.
+一款非官方浏览器插件，助您将网页选中的文字一键智能格式化并推送到 [Poke](https://poke.com/) 账户。
 
-### Part 1: Installing the Extension
+---
 
-1.  **Download the Code**
-    - Download the code from this GitHub repository to your local machine.
+## ✨ 功能特点
+- **划词弹出**: 在任何网页选中文字，图标即刻自动浮现。
+- **智能格式化**: 自动拼接“页面标题”、“页面链接”及“选中的内容”，无需手动整理。
+- **自由拖拽**: 发送面板可在屏幕内随意移动，绝不遮挡原文阅读。
+- **安全保障**: 采用自建 Cloudflare Worker 代理，确保 API Key 私密且防止代理被他人盗刷。
 
-2.  **Install the Extension**
-    - Open Chrome or Edge browser, type `chrome://extensions` in the address bar, and press Enter.
-    - Turn on the **"Developer mode"** switch in the upper right corner.
-    - Click the **"Load unpacked"** button in the upper left corner.
-    - In the file selection dialog that appears, select the entire folder where this project's code is located.
+## 🛠 准备工作
+- **Chrome** 或 **Edge** 浏览器。
+- **[Cloudflare](https://dash.cloudflare.com/)** 账号（免费版即可满足需求）。
+- **[Poke](https://poke.com/)** 账号及个人 API Key。
 
-3.  **Get Your Extension ID**
-    - Once installed, you will see an **"ID"** (a string of 32 random characters like `ocmheio...`) on the extension's card in the `chrome://extensions` page. **Copy this ID**.
+## 📦 分步安装教程
 
-### Part 2: Deploying the Cloudflare Worker Proxy
+### 第一步：安装插件
+1.  **下载** 本项目代码（下载 ZIP 并解压，或使用 `git clone`）。
+2.  打开浏览器，进入插件管理页面 `chrome://extensions/`。
+3.  开启右上角的 **“开发者模式”**。
+4.  点击 **“加载已解压的扩展程序”**，选择刚才解压的文件夹。
+5.  **关键步骤**：在 Poke 插件卡片上找到 **“ID”**（一串 32 位的字母，如 `agkmlem...`），**复制这个 ID**，下一步会用到。
 
-1.  **Login/Register at Cloudflare**
-    - Go to the [Cloudflare official website](https://dash.cloudflare.com/login) and log in.
+### 第二步：部署 Cloudflare Worker 代理
+由于 Poke 服务器的安全策略限制，需要一个微型代理来正确转发请求。
+1.  登录 [Cloudflare 控制台](https://dash.cloudflare.com/)。
+2.  依次点击 **Workers & Pages** -> **Create application** -> **Create Worker**。
+3.  随便起个名字（如 `poke-proxy`），点击 **Deploy**。
+4.  点击 **Edit Code**，删除原有所有内容，粘贴以下代码：
 
-2.  **Create a Worker**
-    - Click on **Workers & Pages** -> **Create application** -> **Create Worker**.
-    - Customize a name (e.g., `poke-proxy`) and click **Deploy**.
+```javascript
+export default {
+  async fetch(request, env, ctx) {
+    // --- 安全配置 ---
+    // 请替换为您在 chrome://extensions 页面看到的实际插件 ID
+    const ALLOWED_ORIGIN = 'chrome-extension://您的插件ID';
+    
+    const origin = request.headers.get('Origin');
+    const isAllowed = origin === ALLOWED_ORIGIN;
 
-3.  **Deploy the Proxy Code**
-    - Click **Edit code**.
-    - **Delete** all the default code and **copy and paste** the following code:
-
-    ```javascript
-    export default {
-      async fetch(request, env, ctx) {
-        // --- SECURITY CONFIGURATION ---
-        // Replace with your actual Extension ID from chrome://extensions
-        const ALLOWED_ORIGIN = 'chrome-extension://YOUR_EXTENSION_ID';
-        
-        const origin = request.headers.get('Origin');
-        const isAllowed = origin === ALLOWED_ORIGIN;
-
-        const corsHeaders = {
-          'Access-Control-Allow-Origin': isAllowed ? origin : 'null',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-        };
-
-        if (request.method === 'OPTIONS') {
-          return new Response(null, { headers: corsHeaders });
-        }
-
-        if (!isAllowed) {
-          return new Response('Forbidden', { status: 403, headers: corsHeaders });
-        }
-        
-        if (request.method !== 'POST') {
-          return new Response('Method Not Allowed', { status: 405, headers: corsHeaders });
-        }
-        
-        const apiRequestHeaders = new Headers();
-        apiRequestHeaders.set('Authorization', request.headers.get('Authorization'));
-        apiRequestHeaders.set('Content-Type', request.headers.get('Content-Type'));
-
-        const apiResponse = await fetch('https://poke.com/api/v1/inbound-sms/webhook', {
-          method: 'POST',
-          headers: apiRequestHeaders,
-          body: request.body,
-        });
-
-        const apiResponseBody = await apiResponse.text();
-        const apiStatus = apiResponse.status;
-        const apiContentType = apiResponse.headers.get('Content-Type');
-
-        const responseHeaders = new Headers();
-        Object.entries(corsHeaders).forEach(([key, value]) => {
-          responseHeaders.set(key, value);
-        });
-        if (apiContentType) {
-          responseHeaders.set('Content-Type', apiContentType);
-        }
-
-        return new Response(apiResponseBody, {
-          status: apiStatus,
-          headers: responseHeaders,
-        });
-      },
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': isAllowed ? origin : 'null',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     };
-    ```
-    - **Crucial**: Replace `YOUR_EXTENSION_ID` on line 4 with the ID you copied in Part 1.
 
-4.  **Get Your Worker Address**
-    - Click **Deploy**.
-    - Copy the Worker URL (e.g., `https://poke-proxy.yourname.workers.dev`).
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { headers: corsHeaders });
+    }
 
-### Part 3: Final Configuration
+    if (!isAllowed) {
+      return new Response('Forbidden', { status: 403, headers: corsHeaders });
+    }
+    
+    if (request.method !== 'POST') {
+      return new Response('Method Not Allowed', { status: 405, headers: corsHeaders });
+    }
+    
+    const apiRequestHeaders = new Headers();
+    apiRequestHeaders.set('Authorization', request.headers.get('Authorization'));
+    apiRequestHeaders.set('Content-Type', request.headers.get('Content-Type'));
 
-1.  **Configure the Worker Address in Extension**
-    - In the code directory, open `background.js`.
-    - Replace the URL on line 6 with your **Worker address**.
+    const apiResponse = await fetch('https://poke.com/api/v1/inbound-sms/webhook', {
+      method: 'POST',
+      headers: apiRequestHeaders,
+      body: request.body,
+    });
 
-2.  **Update Extension**
-    - Go back to `chrome://extensions` and click the **Reload** (circular arrow) icon on the Poke extension card.
+    const apiResponseBody = await apiResponse.text();
+    const responseHeaders = new Headers();
+    Object.entries(corsHeaders).forEach(([key, value]) => {
+      responseHeaders.set(key, value);
+    });
+    const apiContentType = apiResponse.headers.get('Content-Type');
+    if (apiContentType) responseHeaders.set('Content-Type', apiContentType);
 
-3.  **Configure API Key**
-    - Click the Poke extension icon in the toolbar, enter your Poke API Key, and click **Save**.
+    return new Response(apiResponseBody, { status: apiResponse.status, headers: responseHeaders });
+  },
+};
+```
+5.  **注意**：将第 4 行的 `您的插件ID` 替换为你第一步记录的插件 ID。
+6.  点击 **Deploy**。复制生成的 **Worker 地址**（例如 `https://poke-proxy.yourname.workers.dev`）。
 
----
-<br>
+### 第三步：连接插件与代理
+1.  在本地项目文件夹中，打开 `background.js`。
+2.  将第 6 行的地址修改为你刚才生成的 **Worker 地址**。
+3.  回到 `chrome://extensions/` 页面，点击 Poke 插件卡片上的 **“刷新”**（圆形箭头）图标。
+4.  点击浏览器工具栏的插件图标，输入你的 **Poke API Key** 并点击 **保存配置**。
 
-# Poke 划词推送助手
-
-这是一个非官方的浏览器扩展，旨在方便地将网页上的任何文本（特别是文章、资讯）通过划词选择，一键推送到 [Poke](https://poke.com/) 服务。
-
-## ✨ 功能
-
-- **划词弹出图标**：在网页上用鼠标选中任意文字，旁边会浮出一个 Poke 图标。
-- **智能格式化**：点击图标，会自动将“页面标题”、“页面链接”和“您选中的文字”拼接成格式化的内容。
-- **发送到 Poke**：在弹出的面板中，可以编辑修改内容，然后一键发送到您的 Poke 服务。
-- **可拖拽面板**：发送面板可以在屏幕上自由拖拽，方便您对照网页原文进行编辑。
-
----
-
-## 🔒 隐私与安全说明
-
-- **数据传输**：本插件会将您正在浏览的页面标题、URL 以及您选中的文字，通过您自建的 Cloudflare Worker 发送给 [Poke](https://poke.com/) 服务。这是实现核心功能所必需的。
-- **API Key**：您的 Poke API Key 存储在浏览器本地 (`chrome.storage.local`)，且仅会发送给您自己的 Cloudflare Worker。
-- **Worker 安全性**：更新后的 Worker 代码包含了来源检查，确保只有您自己的插件可以使用该代理。您需要在 Worker 代码中配置 **插件 ID** 才能启用此保护。
-
----
-
-## 🚀 安装与配置教程
-
-由于 Poke 服务器的一个 Bug，本插件无法直接与其通信，需要通过一个 Cloudflare Worker 作为代理。安装过程分为三部分：**安装插件**、**部署 Worker 代理** 以及 **最终配置**。
-
-### 第一部分：安装插件
-
-1.  **下载代码**
-    - 将本仓库代码下载到本地。
-
-2.  **安装插件**
-    - 打开浏览器，进入 `chrome://extensions`。
-    - 开启右侧的 **“开发者模式”**。
-    - 点击 **“加载已解压的扩展程序”**，选择本项目文件夹。
-
-3.  **获取插件 ID**
-    - 安装后，在插件卡片上可以看到一个 **“ID”**（一串 32 位的随机字母）。**复制这个 ID**。
-
-### 第二部分：部署 Cloudflare Worker 代理
-
-1.  **创建 Worker**
-    - 登录 Cloudflare，进入 **Workers & Pages** -> **Create application** -> **Create Worker**。
-
-2.  **部署代码**
-    - 点击 **Edit code**，清空原有内容，粘贴以下代码：
-
-    ```javascript
-    export default {
-      async fetch(request, env, ctx) {
-        // --- 安全配置 ---
-        // 请替换为您在 chrome://extensions 页面看到的实际插件 ID
-        const ALLOWED_ORIGIN = 'chrome-extension://您的插件ID';
-        
-        const origin = request.headers.get('Origin');
-        const isAllowed = origin === ALLOWED_ORIGIN;
-
-        const corsHeaders = {
-          'Access-Control-Allow-Origin': isAllowed ? origin : 'null',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-        };
-
-        if (request.method === 'OPTIONS') {
-          return new Response(null, { headers: corsHeaders });
-        }
-
-        if (!isAllowed) {
-          return new Response('Forbidden', { status: 403, headers: corsHeaders });
-        }
-        
-        if (request.method !== 'POST') {
-          return new Response('Method Not Allowed', { status: 405, headers: corsHeaders });
-        }
-        
-        const apiRequestHeaders = new Headers();
-        apiRequestHeaders.set('Authorization', request.headers.get('Authorization'));
-        apiRequestHeaders.set('Content-Type', request.headers.get('Content-Type'));
-
-        const apiResponse = await fetch('https://poke.com/api/v1/inbound-sms/webhook', {
-          method: 'POST',
-          headers: apiRequestHeaders,
-          body: request.body,
-        });
-
-        const apiResponseBody = await apiResponse.text();
-        const apiStatus = apiResponse.status;
-        const apiContentType = apiResponse.headers.get('Content-Type');
-
-        const responseHeaders = new Headers();
-        Object.entries(corsHeaders).forEach(([key, value]) => {
-          responseHeaders.set(key, value);
-        });
-        if (apiContentType) {
-          responseHeaders.set('Content-Type', apiContentType);
-        }
-
-        return new Response(apiResponseBody, {
-          status: apiStatus,
-          headers: responseHeaders,
-        });
-      },
-    };
-    ```
-    - **注意**：将第 4 行的 `您的插件ID` 替换为第一部分中复制的 ID。
-
-3.  **发布并获取地址**
-    - 点击 **Deploy**，复制生成的 Worker URL。
-
-### 第三部分：最终配置
-
-1.  **在插件中配置地址**
-    - 打开本地代码文件夹中的 `background.js`。
-    - 将第 6 行的 URL 替换为您的 **Worker 地址**。
-
-2.  **刷新插件**
-    - 在 `chrome://extensions` 页面，点击 Poke 插件卡片上的 **刷新** 图标。
-
-3.  **设置 API Key**
-    - 点击浏览器工具栏的插件图标，输入 API Key 并保存。
+## 🔒 隐私与安全
+- **数据直连**：数据仅在您的浏览器、您的私人 Worker 以及 Poke 官方服务器之间传输，不经过任何第三方。
+- **权限锁定**：Worker 已配置来源检查，仅限您本人的插件 ID 调用，他人无法盗刷。
+- **极简传输**：插件仅传输当前页面标题、链接以及您主动选中的文字内容。
